@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1024">
+<title>Nightfall Isle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23142036'/%3E%3Cpath d='M4 18l5-9 4 5 3-4 4 8z' fill='%235ec96f'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#0d1322; --panel:rgba(12,18,32,.72); --line:rgba(255,255,255,.16);
+    --hp:#ff5566; --hunger:#ffb14d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1024;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
+    user-select:none;-webkit-user-select:none;touch-action:none;}
+  canvas#c{display:block;width:100%;height:100%;position:fixed;inset:0;}
+  svg.ic{width:1em;height:1em;display:inline-block;vertical-align:-0.14em;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;padding:calc(10px + env(safe-area-inset-top)) 12px 12px;}
+  .bars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;width:190px;display:grid;gap:6px;}
+  .bar{height:17px;border-radius:9px;background:rgba(0,0,0,.45);border:1px solid var(--line);overflow:hidden;position:relative;}
+  .bar>i{display:block;height:100%;width:100%;transition:width .12s linear;}
+  #hpFill{background:linear-gradient(180deg,#ff7a86,#e33b4d);}
+  #hFull{background:linear-gradient(180deg,#ffd08a,#f39a2b);}
+  .bar>span{position:absolute;inset:0;font-size:10px;line-height:17px;text-align:center;
+    letter-spacing:.06em;text-transform:uppercase;font-weight:700;text-shadow:0 1px 2px #000;}
+  .res{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;display:flex;gap:10px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:15px;font-weight:700;}
+  .res>div{display:flex;gap:5px;align-items:center;min-width:36px;}
+  .res svg.ic{width:19px;height:19px;vertical-align:0;}
+  #dayTag{position:absolute;top:calc(58px + env(safe-area-inset-top));right:12px;font-size:12px;
+    font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85;text-shadow:0 1px 3px #000;}
+
+  /* hotbar */
+  #hotbar{position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:6px;}
+  .slot{width:54px;height:54px;border-radius:13px;background:rgba(10,16,28,.62);border:1px solid var(--line);
+    display:grid;place-items:center;position:relative;transition:transform .1s,border-color .1s;}
+  .slot svg.ic{width:26px;height:26px;}
+  .slot.on{border-color:#ffe08a;box-shadow:0 0 0 2px rgba(255,224,138,.35) inset;transform:translateY(-3px);}
+  .slot.locked{opacity:.34;}
+  .slot b{position:absolute;bottom:1px;right:5px;font-size:9px;opacity:.65;}
+  .slot em{position:absolute;top:1px;left:5px;font-size:9px;font-style:normal;opacity:.55;}
+
+  /* crosshair */
+  #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;opacity:.8;}
+  #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000;}
+  #cross:before{left:8px;top:0;width:2px;height:18px;}
+  #cross:after{top:8px;left:0;height:2px;width:18px;}
+
+  /* banners + toasts */
+  #banner{position:absolute;left:50%;top:17%;transform:translate(-50%,-8px);font-size:clamp(20px,4vw,30px);
+    font-weight:800;letter-spacing:.04em;text-align:center;opacity:0;transition:opacity .3s,transform .3s;
+    text-shadow:0 2px 14px #000;white-space:nowrap;}
+  #banner.show{opacity:1;transform:translate(-50%,0);}
+  #toasts{position:absolute;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    display:flex;flex-direction:column-reverse;gap:4px;align-items:center;}
+  .toast{background:var(--panel);border:1px solid var(--line);padding:4px 11px;border-radius:999px;
+    font-size:13px;font-weight:700;animation:pop .25s ease-out;white-space:nowrap;}
+  @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+
+  /* craft panel */
+  #craft{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);
+    max-height:min(80vh,560px);overflow:auto;background:rgba(10,16,28,.94);border:1px solid var(--line);
+    border-radius:16px;padding:14px;display:none;pointer-events:auto;backdrop-filter:blur(6px);}
+  #craft.open{display:block;}
+  #craft h3{margin:0 0 10px;font-size:15px;letter-spacing:.1em;text-transform:uppercase;opacity:.8;}
+  .recipe{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:11px;border:1px solid var(--line);
+    margin-bottom:7px;background:rgba(255,255,255,.04);cursor:pointer;}
+  .recipe .ic{width:26px;height:26px;display:grid;place-items:center;flex:none;}
+  .recipe .ic svg.ic{width:24px;height:24px;}
+  .recipe .tx{flex:1;min-width:0;}
+  .recipe .tx b{display:block;font-size:13px;}
+  .recipe .tx small{opacity:.62;font-size:11px;}
+  .recipe .cost{font-size:12px;font-weight:700;opacity:.9;white-space:nowrap;}
+  .recipe.no{opacity:.42;}
+  .recipe.done{border-color:rgba(126,231,135,.5);}
+  #craftClose{position:absolute;top:6px;right:10px;background:none;border:0;color:#fff;font-size:20px;opacity:.6;cursor:pointer;}
+
+  /* overlays */
+  .overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,10,20,.82);
+    backdrop-filter:blur(4px);z-index:20;text-align:center;padding:20px;}
+  .overlay.hide{display:none;}
+  .card{max-width:min(520px,94vw);}
+  .card h1{margin:0 0 6px;font-size:clamp(30px,9vw,52px);letter-spacing:.02em;
+    background:linear-gradient(180deg,#ffe9a8,#ffb347);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5;}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;text-align:left;margin:16px auto;font-size:13px;
+    max-width:370px;opacity:.9;}
+  .keys b{background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12px;
+    justify-self:start;white-space:nowrap;}
+  .btn{margin-top:14px;background:linear-gradient(180deg,#8be08a,#43a047);color:#06210a;border:0;
+    padding:14px 30px;border-radius:14px;font-size:17px;font-weight:800;letter-spacing:.02em;cursor:pointer;
+    box-shadow:0 8px 24px rgba(67,160,71,.35);}
+  .btn:active{transform:translateY(1px);}
+  #death h1{background:linear-gradient(180deg,#ff9aa2,#e33b4d);-webkit-background-clip:text;background-clip:text;}
+
+  /* ---------- touch controls ---------- */
+  #touch{position:fixed;inset:0;display:none;}
+  #touch.on{display:block;}
+  #joy{position:absolute;left:0;bottom:0;width:46%;height:60%;pointer-events:auto;}
+  #joyBase{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.28);
+    background:rgba(255,255,255,.07);transform:translate(-50%,-50%);display:none;}
+  #joyKnob{position:absolute;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.6);
+    transform:translate(-50%,-50%);display:none;box-shadow:0 2px 10px rgba(0,0,0,.4);}
+  #look{position:absolute;right:0;top:0;width:54%;height:100%;pointer-events:auto;}
+  #tbtns{position:absolute;right:calc(12px + env(safe-area-inset-right));
+    bottom:calc(86px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);gap:10px;
+    pointer-events:none;justify-items:end;align-items:end;}
+  .tbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;background:rgba(20,28,44,.74);
+    border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);}
+  .tbtn svg.ic{width:28px;height:28px;}
+  .tbtn:active{background:rgba(255,255,255,.22);}
+  .tbtn.small{width:54px;height:54px;}
+  .tbtn.small svg.ic{width:23px;height:23px;}
+  #tAtk{width:84px;height:84px;background:rgba(190,60,70,.78);}
+  #tAtk svg.ic{width:38px;height:38px;}
+  #tCraft{position:absolute;right:calc(12px + env(safe-area-inset-right));
+    top:calc(100px + env(safe-area-inset-top));pointer-events:auto;}
+  #hint{position:absolute;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    font-size:11px;opacity:.55;letter-spacing:.06em;text-transform:uppercase;display:none;}
+  #hint.on{display:block;}
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width:560px){
+    .bars{width:118px;}
+    .bar{height:15px;}
+    .bar>span{font-size:9px;line-height:15px;}
+    .res{gap:7px;padding:5px 8px;font-size:13px;}
+    .res>div{min-width:26px;gap:4px;}
+    .res svg.ic{width:16px;height:16px;}
+    #dayTag{top:calc(50px + env(safe-area-inset-top));font-size:11px;}
+    #banner{white-space:normal;font-size:19px;max-width:88vw;}
+    .slot{width:48px;height:48px;}
+    .slot svg.ic{width:23px;height:23px;}
+    #craft{width:94vw;padding:12px;}
+    .recipe{padding:8px 9px;gap:9px;}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="bars">
+    <div class="bar"><i id="hpFill"></i><span id="hpTxt">100 HP</span></div>
+    <div class="bar"><i id="hFull"></i><span id="hTxt">100 FOOD</span></div>
+  </div>
+  <div class="res">
+    <div><span data-ic="wood"></span><b id="rWood">0</b></div>
+    <div><span data-ic="stone"></span><b id="rStone">0</b></div>
+    <div><span data-ic="iron"></span><b id="rIron">0</b></div>
+    <div><span data-ic="berry"></span><b id="rBerry">0</b></div>
+  </div>
+  <div id="dayTag">Day 1</div>
+  <div id="hotbar"></div>
+  <div id="cross"></div>
+  <div id="banner"></div>
+  <div id="toasts"></div>
+  <div id="hint">click to look around</div>
+</div>
+
+<div id="craft">
+  <button id="craftClose">✕</button>
+  <h3>Crafting</h3>
+  <div id="recipes"></div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joyBase"></div><div id="joyKnob"></div></div>
+  <div id="look"></div>
+  <div id="tbtns">
+    <div class="tbtn small" id="tJump" data-ic="jump"></div>
+    <div class="tbtn" id="tAtk" data-ic="sword"></div>
+    <div class="tbtn small" id="tEat" data-ic="berry"></div>
+    <div class="tbtn small" id="tFire" data-ic="fire"></div>
+  </div>
+  <div class="tbtn" id="tCraft" data-ic="craft"></div>
+</div>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <h1>Nightfall Isle</h1>
+    <p>Chop, mine, craft — then survive the night.</p>
+    <div class="keys" id="startKeys">
+      <b>W A S D</b><span>move</span>
+      <b>Mouse</b><span>look around</span>
+      <b>Left click</b><span>gather / attack</span>
+      <b>1 – 5</b><span>pick tool</span>
+      <b>C</b><span>crafting</span>
+      <b>E</b><span>eat berry</span>
+      <b>F</b><span>place campfire</span>
+      <b>Space</b><span>jump</span>
+    </div>
+    <p id="touchHelp" style="display:none">Left thumb: move &nbsp;·&nbsp; Right thumb: look &nbsp;·&nbsp; ⚔ to gather</p>
+    <button class="btn" id="startBtn">Play</button>
+  </div>
+</div>
+
+<div class="overlay hide" id="death">
+  <div class="card">
+    <h1>You died</h1>
+    <p id="deathTxt">The island wins this time.</p>
+    <button class="btn" id="restartBtn">Try again</button>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
